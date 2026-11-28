@@ -191,6 +191,11 @@ def remove_ready(cfg, params: dict) -> dict:
     return _ready(ready.remove, cfg, params)
 
 
+def restore_ready(cfg, params: dict) -> dict:
+    """Undo for remove_ready: the file added again (`path`, `language`, `date`: remove_ready's `restore`)."""
+    return _ready(ready.restore, cfg, params)
+
+
 def _managed(fn, *args, **kw):
     from .manage import ManageError
     try:
@@ -210,30 +215,56 @@ def rename_lecture(cfg, params: dict) -> dict:
 
 
 def delete_lecture(cfg, params: dict) -> dict:
-    """A lecture to the Trash."""
+    """A lecture to the Trash. `undo` is what restore_lecture needs to put it back."""
     from . import manage
-    return {"message": _managed(manage.delete_lecture, cfg, params["course"], params["folder"],
-                                event=bool(params.get("event")))}
+    message, moved = _managed(manage.delete_lecture, cfg, params["course"], params["folder"],
+                              event=bool(params.get("event")))
+    return {"message": message, "undo": {"moved": moved}}
+
+
+def restore_lecture(cfg, params: dict) -> dict:
+    """Undo for delete_lecture: the lecture back from the Trash (`moved`, from delete_lecture's `undo`)."""
+    from . import manage
+    return {"message": _managed(manage.restore_lecture, cfg, params["course"], params["folder"],
+                                list(params.get("moved") or []), event=bool(params.get("event")))}
 
 
 def rename_course(cfg, params: dict) -> dict:
-    """A course (or with `event`, a talk) renamed everywhere."""
+    """A course (or with `event`, a talk) renamed everywhere; `undo`: renamed back (the window's Undo)."""
     from . import manage
     return {"name": _managed(manage.rename_course, cfg, params["course"], params["name"],
-                             event=bool(params.get("event")))}
+                             event=bool(params.get("event")), undo=bool(params.get("undo")))}
 
 
 def delete_course(cfg, params: dict) -> dict:
-    """A whole course (or with `event`, a talk) and all its recordings to the Trash."""
+    """A whole course (or with `event`, a talk) and all its recordings to the Trash. `undo` is what restore_course
+    needs to bring it back."""
     from . import manage
-    return {"message": _managed(manage.delete_course, cfg, params["course"], event=bool(params.get("event")))}
+    message, undo = _managed(manage.delete_course, cfg, params["course"], event=bool(params.get("event")))
+    return {"message": message, "undo": undo}
+
+
+def restore_course(cfg, params: dict) -> dict:
+    """Undo for delete_course: `moved`, `config` and `consent` as delete_course's `undo` gave them."""
+    from . import manage
+    return {"message": _managed(manage.restore_course, cfg, params["course"], list(params.get("moved") or []),
+                                params.get("config"), params.get("consent"), event=bool(params.get("event")))}
 
 
 def add_course(cfg, params: dict) -> dict:
-    """A new course (`name`, `language`, optional `alias`), or a removed one back with its settings."""
+    """A new course (`name`, `language`, optional `alias`), or a removed one back with its settings (`back`)."""
     from . import courses
+    import unicodedata
+    known = courses._existing(cfg, unicodedata.normalize("NFC", str(params.get("name") or "")).strip())
     return {"message": _managed(courses.add, cfg, params["name"], params.get("language") or "auto",
-                                None, params.get("alias") or None)}
+                                None, params.get("alias") or None),
+            "back": bool(known and known.hidden)}
+
+
+def forget_course(cfg, params: dict) -> dict:
+    """Undo for adding a new course: out of the config again, if nothing was recorded for it meanwhile."""
+    from . import manage
+    return {"message": _managed(manage.forget_course, cfg, params["course"])}
 
 
 def remove_course(cfg, params: dict) -> dict:
@@ -443,7 +474,8 @@ def ping(cfg, params: dict) -> dict:
 
 METHODS = {"ping": ping, "library": library, "lecture": lecture, "make_copy": make_copy, "finish_now": finish_now,
            "add_recording": add_recording, "set_ready": set_ready, "transcribe_ready": transcribe_ready,
-           "remove_ready": remove_ready,
+           "remove_ready": remove_ready, "restore_ready": restore_ready, "restore_lecture": restore_lecture,
+           "restore_course": restore_course, "forget_course": forget_course,
            "rename_lecture": rename_lecture, "delete_lecture": delete_lecture, "rename_course": rename_course, "delete_course": delete_course,
            "add_course": add_course, "remove_course": remove_course, "preferences": preferences,
            "set_preference": set_preference, "set_course_language": set_course_language,

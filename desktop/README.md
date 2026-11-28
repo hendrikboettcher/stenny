@@ -95,6 +95,12 @@ a note saying so). What's neither, and a scanned PDF, is said in the activity ba
 window never records by itself: it goes through the menu bar's own code (`start_recording`, `recording_command`,
 `recording_status` in src-tauri/src/lib.rs → menubar.rs `start_with`, `command`, `window_status`), so the lecturer's
 consent, the microphone and the language work as from the menu; the status is the menu bar's last poll, no extra work.
+Undo and Redo (⌘Z / ⇧⌘Z, Edit ▸ Undo and Redo; Ctrl+Z / Ctrl+Y or Ctrl+Shift+Z on Windows) take back what was done
+in the window: renaming, deleting a lecture, course or talk (it comes back out of the Trash or Recycle Bin,
+src/stenny/manage.py `put_back`, its numbers and config part too), adding, removing and bringing back a course,
+files added and a ready recording's date, language or removal, also from Settings ▸ Courses (src/lib/undo.svelte.ts,
+src/lib/changes.ts; "Undone: …" for a moment at the bottom). In a text field the keys stay the field's. On a Mac the
+menu's Undo and Redo are Stenny's own items, which send "edit" to the window in front (app_menu.rs).
 The library window's footer opens Settings… in the same window (also ⌘, or Stenny ▸ Settings…; Ctrl+, on Windows) (src/lib/Settings.svelte, Escape goes back): general (language, open at login, the pause shortcut,
 where the files are), recording (microphone, backup microphone, live draft, keeping audio), the AI step (Claude Code,
 Anthropic API or Off, each with what it does and costs, and a bar under the chosen one when it isn't ready: install

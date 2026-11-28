@@ -17,6 +17,8 @@
     type AiStatus, type CalendarLink, type CalendarStatus, type ConnectorStatus,
   } from "$lib/engine";
   import { t, tn, setLanguage, languageName, locale, trashName, revealLabel, onWindows, type Key } from "$lib/i18n.svelte";
+  import { history } from "$lib/undo.svelte";
+  import * as changes from "$lib/changes";
 
   interface Settings {
     keep_audio: boolean;
@@ -127,8 +129,24 @@
   async function rename(old: string) {
     let name = old;
     await changeCourses(async () => { name = (await renameCourse(old, false, renameField)).name; }, () => (renaming = null));
-    if (renaming === null && name !== old) onrenamed?.(old, name);
+    if (renaming === null && name !== old) {
+      onrenamed?.(old, name);
+      changes.renamedCourse(old, name, false, (from, to) => onrenamed?.(from, to));
+    }
   }
+
+  // Undo or Redo changed the courses (lib/undo.svelte.ts): the list and Past courses show it
+  let seenChanges = history.changes;
+  $effect(() => {
+    if (history.changes === seenChanges) return;
+    seenChanges = history.changes;
+    untrack(async () => {
+      try {
+        s = await engine<Settings>("preferences");
+        await loadPast();
+      } catch {}
+    });
+  });
 
   async function loadPast() {
     const lib = await library();
@@ -145,6 +163,7 @@
     pastBusy = name;
     try {
       await bringBack(name);
+      changes.broughtBack(name);
       s = await engine<Settings>("preferences");
       await loadPast();
       done();
@@ -160,7 +179,8 @@
     deleteBusy = true;
     deleteError = null;
     try {
-      await deleteCourse(deleting.name, false);
+      const { undo } = await deleteCourse(deleting.name, false);
+      changes.deletedCourse(deleting.name, false, undo);
       deleting = null;
       s = await engine<Settings>("preferences");
       await loadPast();
@@ -1166,7 +1186,11 @@
 {#if adding}
   <Dialog title={t("add.title")} confirm={t("add.confirm")} busy={courseBusy} error={courseError} text={t("add.text")}
           oncancel={() => (adding = false)}
-          onconfirm={() => changeCourses(() => addCourse(newName, newLanguage, newAlias), () => (adding = false))}>
+          onconfirm={() => changeCourses(async () => {
+            const name = newName.trim().normalize("NFC");
+            const { back } = await addCourse(newName, newLanguage, newAlias);
+            changes.addedCourse(name, back, newLanguage, newAlias);
+          }, () => (adding = false))}>
     <label for="settings-course-name">{t("add.name")}</label>
     <input id="settings-course-name" bind:value={newName} placeholder={t("add.namePlaceholder")} autocomplete="off" spellcheck="false" />
     <label for="settings-course-language">{t("common.language")}</label>
@@ -1214,7 +1238,7 @@
   <Dialog title={t("remove.title", { course: name })} confirm={t("remove.confirm")} busy={courseBusy} error={courseError}
           text={t(n === 0 ? "settings.removeCourse.text.none" : n === 1 ? "settings.removeCourse.text.one" : "settings.removeCourse.text.other", { n })}
           oncancel={() => (removing = null)}
-          onconfirm={() => changeCourses(() => removeCourse(name), () => (removing = null))} />
+          onconfirm={() => changeCourses(async () => { await removeCourse(name); changes.removedCourse(name); }, () => (removing = null))} />
 {/if}
 
 {#if deleting}

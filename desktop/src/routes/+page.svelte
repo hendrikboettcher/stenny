@@ -23,6 +23,8 @@
     type Entry, type Library, type LiveStatus,
   } from "$lib/engine";
   import { t, tn, locale, languageName, trashName, revealLabel, type Key } from "$lib/i18n.svelte";
+  import { onUndo, step } from "$lib/undo.svelte";
+  import * as changes from "$lib/changes";
 
   type Group = { course: string; event: boolean };
 
@@ -408,13 +410,17 @@
     barError = null;
     let last: Entry | null = null;
     const errors: string[] = [];
+    const known = new Set((data?.entries ?? []).map((e) => e.ready?.id).filter(Boolean));
+    const fresh: Entry[] = []; // for Undo: only what is new (the same file again is the entry it already was)
     for (const path of paths) {
       try {
         last = await addRecording(g.course, g.event, path, language);
+        if (last.ready && !known.has(last.ready.id)) { fresh.push(last); known.add(last.ready.id); }
       } catch (e) {
         errors.push(String(e));
       }
     }
+    changes.addedFiles(g.course, g.event, fresh);
     if (errors.length) showBarError(errors.join(" · "));
     const added = last?.ready?.id;
     if (added) await reload({ show: (all) => all.find((e) => e.ready?.id === added) });
@@ -484,6 +490,7 @@
     notice = null;
     try {
       const next = await setReady(e, change);
+      changes.changedReady(e, change);
       await reload({ show: (all) => all.find((x) => x.ready?.id === next.ready?.id) });
     } catch (err) {
       notice = { text: String(err), error: true };
@@ -663,7 +670,7 @@
     const onFocus = () => reload();
     window.addEventListener("focus", onFocus);
     window.addEventListener("keydown", settingsShortcut);
-    const unlisten: (() => void)[] = [];
+    const unlisten: (() => void)[] = [onUndo(undoRedo)];
     if ("__TAURI_INTERNALS__" in window) {
       listen("open-settings", () => openSettings()).then((u) => unlisten.push(u));
       // the menu bar's Record a Talk or Event… (src-tauri/src/lib.rs, `show_talk`)
@@ -735,15 +742,45 @@
         const { name } = await renameCourse(e.course, true, next);
         group = { course: name, event: true };
         selectedId = id({ ...e, course: name });
+        changes.renamedCourse(e.course, name, true, followRename(true));
       } else {
         const back = !next || (e.number > 0 && next === t("lib.lectureN", { n: e.number }));
         if (back && !e.title) return;
-        await renameLecture(e, back ? "" : next);
+        const { title } = await renameLecture(e, back ? "" : next);
+        changes.renamedLecture(e, e.title ?? "", title ?? "", title ?? rowTitle({ ...e, title: null }));
       }
       await reload();
     } catch (err) {
       notice = { text: t("lib.renameFailed", { error: String(err) }), error: true };
     }
+  }
+
+  // A course or talk renamed by Undo or Redo: what the window shows goes along with it
+  const followRename = (event: boolean) => (from: string, to: string) => {
+    if (!same(group, { course: from, event })) return;
+    group = { course: to, event };
+    const kind = event ? "event" : "lecture";
+    if (selectedId?.startsWith(`${kind}/${from}/`)) selectedId = `${kind}/${to}/${selectedId.slice(kind.length + from.length + 2)}`;
+  };
+
+  // ⌘Z / ⇧⌘Z (Ctrl+Z, Ctrl+Y on Windows): the window's last change undone or done again (lib/undo.svelte.ts). It
+  // says so for a moment at the bottom, as what changed may be in another course; not while a sheet asks something.
+  let toast = $state<{ text: string; error?: boolean } | null>(null);
+  let toastTimer: ReturnType<typeof setTimeout> | undefined;
+  function say(text: string, error = false) {
+    toast = { text, error };
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => (toast = null), error ? 6000 : 2400);
+  }
+  async function undoRedo(redo: boolean) {
+    if (ask || editing) return;
+    menu = null;
+    const done = await step(redo);
+    if (!done) return; // one is still under way
+    if (!done.step) return say(t(redo ? "undo.nothingToRedo" : "undo.nothing"));
+    if (done.error) say(t(redo ? "undo.redoFailed" : "undo.failed", { error: done.error }), true);
+    else say(t(redo ? "undo.redone" : "undo.undone", { name: done.step.name }));
+    await reload();
   }
 
   function open(a: Ask) {
@@ -763,24 +800,30 @@
     askError = null;
     try {
       if (a.kind === "add") {
-        await addCourse(field, language, alias);
+        const name = field.trim().normalize("NFC");
+        const { back } = await addCourse(field, language, alias);
+        changes.addedCourse(name, back, language, alias);
         await reload();
-        pick({ course: field.trim().normalize("NFC"), event: false });
+        pick({ course: name, event: false });
       } else if (a.kind === "rename-group") {
         const { name } = await renameCourse(a.group.course, a.group.event, field);
+        changes.renamedCourse(a.group.course, name, a.group.event, followRename(a.group.event));
         const wasOpen = same(group, a.group);
         await reload();
         if (wasOpen) group = { course: name, event: a.group.event };
       } else if (a.kind === "remove-course") {
         await removeCourse(a.group.course);
+        changes.removedCourse(a.group.course);
         await reload();
       } else if (a.kind === "delete-group") {
-        await deleteCourse(a.group.course, a.group.event);
+        const { undo } = await deleteCourse(a.group.course, a.group.event);
+        changes.deletedCourse(a.group.course, a.group.event, undo);
         if (same(group, a.group)) group = null;
         await reload();
       } else if (a.kind === "remove-ready") {
         const at = entries.findIndex((e) => id(e) === id(a.entry));
-        await removeReady(a.entry);
+        const { restore } = await removeReady(a.entry);
+        changes.removedReady(a.entry, restore, a.entry.ready?.name ?? lectureName(a.entry));
         await reload();
         const next = entries[Math.min(at, entries.length - 1)];
         selectedId = next ? id(next) : null;
@@ -798,11 +841,13 @@
         await invoke("start_talk", { title: field, language: talkLanguage });
         follow = true;
       } else if (a.kind === "rename-lecture") {
-        await renameLecture(a.entry, field);
+        const { title } = await renameLecture(a.entry, field);
+        changes.renamedLecture(a.entry, a.entry.title ?? "", title ?? "", title ?? rowTitle({ ...a.entry, title: null }));
         await reload();
       } else if (a.kind === "delete-lecture") {
         const at = entries.findIndex((e) => id(e) === id(a.entry));
-        await deleteLecture(a.entry);
+        const { undo } = await deleteLecture(a.entry);
+        changes.deletedLecture(a.entry, undo.moved, lectureName(a.entry));
         await reload();
         const next = entries[Math.min(at, entries.length - 1)];
         selectedId = next ? id(next) : null;
@@ -1459,6 +1504,10 @@
   {/if}
 {/if}
 
+{#if toast}
+  <div class="toast" class:error={toast.error} role="status" transition:fade={{ duration: still() ? 0 : 160 }}>{toast.text}</div>
+{/if}
+
 <style>
   /* The library: the sidebar and the list on the canvas, the open lecture on a white card beside them, like the
      docs on stenny.eu. Library and Settings fill the window; both are there for a moment while one dissolves into
@@ -1771,6 +1820,13 @@
   .talk-hint { margin: 8px 0 0; font-size: 12.5px; color: var(--muted); }
   .notice { margin: 12px 0 0; color: var(--muted); }
   .notice.error { color: var(--rec); }
+  /* Undo's word for a moment: over everything, bottom middle, never in the way of a click */
+  .toast {
+    position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%); z-index: 50; pointer-events: none;
+    max-width: min(520px, calc(100vw - 32px)); padding: 8px 14px; border-radius: 10px;
+    background: var(--surface); color: var(--ink); box-shadow: var(--shadow-sm); font-size: 13px; text-align: center;
+  }
+  .toast.error { color: var(--rec); }
   .link { border: 0; background: none; padding: 0; text-decoration: underline; text-underline-offset: 2px; color: var(--accent); }
 
   hr { border: 0; border-top: 1px solid var(--hairline); margin: 30px 0 26px; }

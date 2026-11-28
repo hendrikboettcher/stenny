@@ -378,7 +378,25 @@ def remove(cfg, params: dict) -> dict:
     if d.get("copy"):  # Stenny's own copy of a transcript; the file it came from stays where it is
         Path(d["copy"]).unlink(missing_ok=True)
     path.unlink(missing_ok=True)
-    return {"removed": True}
+    # what Undo needs to add it again (`restore`): the file is still where it was
+    return {"removed": True, "restore": {"path": d["file"], "language": d.get("language"), "date": d["date"]}}
+
+
+def restore(cfg, params: dict) -> dict:
+    """Undo for `remove`: the file (`path`) added again as it was, with its `language` and `date` (also one changed
+    in the window). Its file must still be there."""
+    event = bool(params.get("event"))
+    try:
+        name, path = params["course"], params["path"]
+    except KeyError as e:
+        raise ReadyError(tr("Missing '{name}'.", name=e.args[0])) from None
+    entry = add(cfg, {"event": name, "language": params.get("language"), "path": path} if event
+                else {"course": name, "path": path})
+    if not event and params.get("language") and params["language"] != entry["language"]:
+        entry = change(cfg, {"course": name, "id": entry["ready"]["id"], "language": params["language"]})
+    if params.get("date") and params["date"] != entry["date"]:
+        entry = change(cfg, {"course": name, "event": event, "id": entry["ready"]["id"], "date": params["date"]})
+    return entry
 
 
 def numbered(cfg, entries: list[dict]) -> list[dict]:

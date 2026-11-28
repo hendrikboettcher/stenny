@@ -2,13 +2,16 @@
 //! menu bar inside each window would only repeat the window's own buttons).
 //!
 //! Besides the standard items it has Stenny's own: File (add a recording or transcript, open, show and share the
-//! lecture shown), Edit ▸ Rename, a Recording menu (record the course shown or a talk, pause, stop, the text so far,
+//! lecture shown), Edit ▸ Undo and Redo, Edit ▸ Rename, a Recording menu (record the course shown or a talk, pause, stop, the text so far,
 //! cancel), Window ▸ Stenny ⌘0 and Help (the docs on stenny.eu, Send Feedback…).
 //!
 //! What the window shows decides which items work: the library page tells (`menu_state`, routes/+page.svelte) and
 //! the menu bar tells the recording's state (`recording_changed`, from menubar.rs's redraw). The items that act on
 //! the lecture shown go to the library page ("menu" event); the recording's items have the menu bar menu's ids, whose
 //! handler (menubar.rs, `on_menu`) hears every menu's clicks, so they do exactly what the menu bar's items do.
+//!
+//! Undo and Redo are Stenny's own items, not the system's: they go to the window in front ("edit" event), which undoes
+//! the typing in a text field that has the focus and otherwise the window's last change (src/lib/undo.svelte.ts).
 
 #![cfg_attr(not(target_os = "macos"), allow(dead_code))]
 
@@ -100,8 +103,8 @@ pub fn build(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
             &PredefinedMenuItem::close_window(app, Some(&t("app.closeWindow")))?,
         ])?,
         &Submenu::with_items(app, t("app.edit"), true, &[
-            &PredefinedMenuItem::undo(app, Some(&t("app.undo")))?,
-            &PredefinedMenuItem::redo(app, Some(&t("app.redo")))?,
+            &MenuItem::with_id(app, "undo", t("app.undo"), true, Some("CmdOrCtrl+Z"))?,
+            &MenuItem::with_id(app, "redo", t("app.redo"), true, Some("Shift+CmdOrCtrl+Z"))?,
             &PredefinedMenuItem::separator(app)?,
             &PredefinedMenuItem::cut(app, Some(&t("app.cut")))?,
             &PredefinedMenuItem::copy(app, Some(&t("app.copy")))?,
@@ -235,6 +238,11 @@ pub fn on_event(app: &AppHandle, id: &str) {
             std::thread::spawn(move || crate::updater::check_updates(&app));
         }
         "library" => crate::show_window(app, "library"),
+        "undo" | "redo" => {
+            if let Some(window) = crate::focused_window(app) {
+                let _ = app.emit_to(window.label(), "edit", id);
+            }
+        }
         "feedback" => crate::show_window(app, "feedback"),
         "help" | "help-problems" => {
             let docs = if i18n::language() == "de" { "https://stenny.eu/de/docs/" } else { "https://stenny.eu/docs/" };

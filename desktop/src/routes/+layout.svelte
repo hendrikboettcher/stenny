@@ -6,6 +6,7 @@
   import { engine } from "$lib/engine";
   import { setLanguage } from "$lib/i18n.svelte";
   import { pageHeld, showPage } from "$lib/fade";
+  import { editCommand, undoKey } from "$lib/undo.svelte";
 
   let { children } = $props();
   // the page shows once its language is known, so it never flashes up in the other one
@@ -24,6 +25,10 @@
     }
   }
 
+  // Undo and Redo (src/lib/undo.svelte.ts): on a Mac the app menu's items send "edit"; elsewhere the keys are caught
+  const macApp = inApp && !onWindows;
+  const editKeys = (e: KeyboardEvent) => { if (!macApp) undoKey(e, onWindows); };
+
   // The recording's red dots (the bar, its row, the sidebar) blink together: a dot that appears waits, lit, for the
   // next beat of the page's own clock and starts there, so all blinks share it and none starts halfway through one
   const inStep = new WeakSet<Animation>(); // set once: its start event comes again when the beat begins
@@ -40,8 +45,11 @@
 
   onMount(() => {
     window.addEventListener("keydown", reloadKey);
+    window.addEventListener("keydown", editKeys);
     document.addEventListener("animationstart", blinkInStep);
     let unlisten: (() => void) | undefined;
+    let unlistenEdit: (() => void) | undefined;
+    if (inApp) listen<string>("edit", (e) => editCommand(e.payload === "redo")).then((u) => (unlistenEdit = u));
     const known = inApp
       ? invoke<string>("ui_language")
       : engine<{ ui_language: string }>("preferences").then((p) => p.ui_language);
@@ -55,8 +63,10 @@
     if (inApp) listen<string>("language", (e) => setLanguage(e.payload)).then((u) => (unlisten = u));
     return () => {
       window.removeEventListener("keydown", reloadKey);
+      window.removeEventListener("keydown", editKeys);
       document.removeEventListener("animationstart", blinkInStep);
       unlisten?.();
+      unlistenEdit?.();
     };
   });
 </script>
