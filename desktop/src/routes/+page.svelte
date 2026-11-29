@@ -20,7 +20,7 @@
     renameLecture, deleteLecture, renameCourse, addCourse, removeCourse, deleteCourse, copyText,
     recordingStatus, startRecording, recordingCommand,
     pickRecordings, addRecording, setReady, transcribeReady, removeReady, menuState,
-    type Entry, type Library, type LiveStatus,
+    type Activity, type Entry, type Library, type LiveStatus,
   } from "$lib/engine";
   import { t, tn, locale, languageName, trashName, revealLabel, type Key } from "$lib/i18n.svelte";
   import { onUndo, step } from "$lib/undo.svelte";
@@ -346,11 +346,20 @@
   // the next lecture's number, for "Record Lecture 6"
   let nextNumber = $derived(Math.max(0, ...entries.filter((e) => e.kind === "lecture").map((e) => e.number)) + 1);
 
+  // The menu bar's status, by its "activity" event or by looking (the newest wins: `seq`), so the clock here
+  // ticks with the menu bar's; in a browser during development only by looking, straight at the engine
+  let activitySeq = -1;
+  function showActivity(a: Activity) {
+    if (a.seq !== undefined) {
+      if (a.seq < activitySeq) return;
+      activitySeq = a.seq;
+    }
+    live = a.status?.state ? a.status : { state: "idle" };
+    suggestion = a.suggestion;
+  }
   async function pollLive() {
     try {
-      const a = await recordingStatus();
-      live = a.status?.state ? a.status : { state: "idle" };
-      suggestion = a.suggestion;
+      showActivity(await recordingStatus());
     } catch {
       // the engine is restarting: the next look will tell
     }
@@ -678,6 +687,7 @@
       // the app menu's items for what is shown here (src-tauri/src/app_menu.rs)
       listen<string>("menu", (e) => menuAction(e.payload)).then((u) => unlisten.push(u));
       listen<RecordingEvent>("recording", (e) => recordingChanged(e.payload)).then((u) => unlisten.push(u));
+      listen<Activity>("activity", (e) => showActivity(e.payload)).then((u) => unlisten.push(u));
       // shown again from the Dock, Spotlight or the menu bar (src-tauri/src/lib.rs, `present`)
       listen("library-shown", () => reload({ cameBack: true })).then((u) => unlisten.push(u));
       invoke<string | null>("update_available").then((v) => (updateVersion = v)).catch(() => {});
