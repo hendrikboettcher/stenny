@@ -776,8 +776,7 @@
     if (ask || editing) return;
     menu = null;
     const done = await step(redo);
-    if (!done) return; // one is still under way
-    if (!done.step) return say(t(redo ? "undo.nothingToRedo" : "undo.nothing"));
+    if (!done?.step) return; // one is still under way, or nothing to undo: then nothing happens
     if (done.error) say(t(redo ? "undo.redoFailed" : "undo.failed", { error: done.error }), true);
     else say(t(redo ? "undo.redone" : "undo.undone", { name: done.step.name }));
     await reload();

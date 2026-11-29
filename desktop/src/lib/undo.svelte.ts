@@ -2,7 +2,7 @@
 // Ctrl+Shift+Z on Windows. Each change the window makes (rename, delete, remove or add a course, a file added, a
 // ready recording's date or language) leaves a step here with its way back and forward; deletes come back out of the
 // Trash or the Recycle Bin (src/stenny/manage.py, `put_back`). Typing in a text field keeps its own undo: while one
-// has the focus, the keys are the field's.
+// has the focus, the keys undo its typing first, then the window's changes.
 //
 // On a Mac the app menu's Undo and Redo are Stenny's own items (src-tauri/src/app_menu.rs), not the system's: they
 // send "edit" to the window in front, and `editCommand` decides there (the field's undo, else Stenny's). Windows has
@@ -66,22 +66,21 @@ export function onUndo(fn: (redo: boolean) => void): () => void {
   return () => { if (handler === fn) handler = null; };
 }
 
-/** Edit ▸ Undo or Redo, from the app menu or the keys: the field's, while one is being typed in, else the window's. */
+/** Edit ▸ Undo or Redo, from the app menu or the keys: the field's typing first, while one has the focus; once it has
+ *  none left to undo (or a field was never typed in, like the summary's instructions after Reset to default), the
+ *  window's, as in any Mac app. execCommand says whether the field had something (false: nothing to undo or redo). */
 export function editCommand(redo: boolean) {
-  if (typingIn(document.activeElement)) {
-    document.execCommand(redo ? "redo" : "undo");
-    return;
-  }
+  if (typingIn(document.activeElement) && document.execCommand(redo ? "redo" : "undo")) return;
   handler?.(redo);
 }
 
-/** The keys, where no app menu has them (Windows; a browser during development). Outside a text field only: in
- *  one, the system's own undo goes on as ever. */
+/** The keys, where no app menu has them (Windows; a browser during development). In a text field the field's own
+ *  undo comes first (editCommand), so the keys work there as ever. */
 export function undoKey(e: KeyboardEvent, onWindows: boolean) {
   if (e.altKey || !(onWindows ? e.ctrlKey && !e.metaKey : e.metaKey && !e.ctrlKey)) return;
   const key = e.key.toLowerCase();
   const redo = (key === "z" && e.shiftKey) || (onWindows && key === "y" && !e.shiftKey);
-  if (!(key === "z" || redo) || typingIn(document.activeElement)) return;
+  if (!(key === "z" || redo)) return;
   e.preventDefault();
-  handler?.(redo);
+  editCommand(redo);
 }

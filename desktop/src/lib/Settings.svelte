@@ -1,3 +1,9 @@
+<script module lang="ts">
+  // the summary's instructions being typed but not saved yet (null: none): here rather than in the component, so an
+  // Undo of Reset to default or Cancel still brings them back after Settings was closed and opened again
+  const promptBox = $state<{ draft: string | null }>({ draft: null });
+</script>
+
 <script lang="ts">
   // "Settings…" in the library window's footer: the window turns into Settings, sections on the left, until
   // "Back to your lectures" (or Escape). Every change is
@@ -17,7 +23,7 @@
     type AiStatus, type CalendarLink, type CalendarStatus, type ConnectorStatus,
   } from "$lib/engine";
   import { t, tn, setLanguage, languageName, locale, trashName, revealLabel, onWindows, type Key } from "$lib/i18n.svelte";
-  import { history } from "$lib/undo.svelte";
+  import { did, history } from "$lib/undo.svelte";
   import * as changes from "$lib/changes";
 
   interface Settings {
@@ -464,16 +470,41 @@
   }
 
   // the student's own instructions for the summary: a draft until Save; "" or Stenny's own text means Stenny's
-  let promptDraft = $state<string | null>(null);  // null: not edited, the box shows what's saved
+  promptBox.draft = null as string | null; // Settings opens on what's saved, as ever
   const promptSaved = $derived(s ? s.llm.summary_prompt || s.llm.summary_prompt_default : "");
-  const promptText = $derived(promptDraft ?? promptSaved);
-  const promptDirty = $derived(promptDraft !== null && promptDraft.trim() !== promptSaved.trim());
+  const promptText = $derived(promptBox.draft ?? promptSaved);
+  const promptDirty = $derived(promptBox.draft !== null && promptBox.draft.trim() !== promptSaved.trim());
   let promptBusy = $state(false);
 
+  // Save, Reset to default (value null) and Cancel (only the draft goes) each leave a step for Undo (lib/undo.svelte.ts):
+  // back come the instructions saved before and, after Reset or Cancel, what had been typed but not saved
   async function savePrompt(value: string | null) {
+    if (!s) return;
+    const before = s.llm.summary_prompt || null, draft = promptDirty ? promptBox.draft : null;
     promptBusy = true;
-    if (await set("llm.summary_prompt", value)) promptDraft = null;
+    const ok = await set("llm.summary_prompt", value);
     promptBusy = false;
+    if (!ok) return;
+    promptBox.draft = null;
+    const after = s.llm.summary_prompt || null;
+    if (after === before && draft === null) return;
+    const save = (v: string | null) => engine("set_preference", { key: "llm.summary_prompt", value: v });
+    did({
+      name: t(value === null ? "undo.promptReset" : "undo.prompt"),
+      undo: async () => { await save(before); promptBox.draft = value === null ? draft : null; },
+      redo: async () => { await save(after); promptBox.draft = null; },
+    });
+  }
+
+  function cancelPrompt() {
+    const draft = promptDirty ? promptBox.draft : null;
+    promptBox.draft = null;
+    if (draft === null) return;
+    did({
+      name: t("undo.promptCancel"),
+      undo: async () => { promptBox.draft = draft; },
+      redo: async () => { promptBox.draft = null; },
+    });
   }
 
   async function set(key: string, value: unknown) {
@@ -867,11 +898,11 @@
                   <div class="hint">{t("settings.summary.prompt.hint")}</div>
                 </div>
                 <textarea id="summary-prompt" rows="10" spellcheck="true" disabled={promptBusy} value={promptText}
-                          oninput={(e) => (promptDraft = e.currentTarget.value)}></textarea>
+                          oninput={(e) => (promptBox.draft = e.currentTarget.value)}></textarea>
                 <div class="do">
                   {#if promptDirty}
                     <button class="pill primary" disabled={promptBusy || !promptText.trim()} onclick={() => savePrompt(promptText)}>{t("settings.summary.prompt.save")}</button>
-                    <button class="link" disabled={promptBusy} onclick={() => (promptDraft = null)}>{t("common.cancel")}</button>
+                    <button class="link" disabled={promptBusy} onclick={cancelPrompt}>{t("common.cancel")}</button>
                   {:else if s.llm.summary_prompt}
                     <span class="hint">{t("settings.summary.prompt.yours")}</span>
                   {/if}
