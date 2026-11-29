@@ -191,6 +191,7 @@ export interface LiveStatus {
 export interface Activity {
   status: LiveStatus;
   suggestion: { course: string; range: string } | null; // the calendar's lecture on now (menu bar only)
+  seq?: number; // the menu bar's count of statuses (menubar.rs, window_activity): the newest wins
 }
 // In the app the menu bar's own path (src-tauri/src/menubar.rs), so the window and the menu never behave differently;
 // in a browser during development straight to the engine (VITE_STENNY_TEST_FILE: record that file, not the microphone)

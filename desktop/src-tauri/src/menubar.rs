@@ -38,6 +38,7 @@ struct Prefs {
 #[derive(Default)]
 struct State {
     status: Value,
+    seq: u64, // counts the statuses: the window keeps the newest, whether it came by its own look or the event
     answered: Option<Instant>, // when an action (start, pause, stop …) last brought a status: older polls don't count
     shape: String, // what the menu shows, so it's only rebuilt when that changes
     courses: Vec<String>,
@@ -465,6 +466,7 @@ fn update(app: &AppHandle, status: Value, asked: Option<Instant>) {
     let mut messages = Vec::new();
     let changed;
     let plugged_in;
+    let activity;
     {
         let mut st = bar.0.lock().unwrap();
         match asked {
@@ -523,6 +525,8 @@ fn update(app: &AppHandle, status: Value, asked: Option<Instant>) {
         let on_battery = st.status.get("on_power").and_then(Value::as_bool) == Some(false);
         plugged_in = on_battery && ready(&status);
         st.status = status;
+        st.seq += 1;
+        activity = window_activity(&st);
     }
     if plugged_in {
         let app = app.clone();
@@ -543,6 +547,9 @@ fn update(app: &AppHandle, status: Value, asked: Option<Instant>) {
         std::thread::spawn(move || handle_vanished(&app, course, event, was_recording));
     }
     redraw(app, false);
+    // the windows get the status the moment the menu bar shows it, so their clock ticks with the menu bar's
+    // (looking every second on their own, they were up to a second behind it)
+    let _ = app.emit("activity", activity);
     if let Some(payload) = changed {
         let _ = app.emit("recording", payload);
     }
@@ -727,16 +734,20 @@ pub fn command(app: &AppHandle, cmd: &str) -> Result<Value, String> {
     Ok(status)
 }
 
+/// The menu bar's last status for the windows, {status, suggestion, seq}: by `recording_status` and the "activity"
+/// event, which `update` sends with every status.
+fn window_activity(st: &State) -> Value {
+    let suggestion = st.suggestion.as_ref().map(|s| json!({"course": s.course, "range": s.range}));
+    let status = if st.status.is_null() { json!({"state": "idle"}) } else { st.status.clone() };
+    json!({"status": status, "suggestion": suggestion, "seq": st.seq})
+}
+
 /// What the library window's activity bar shows: the recording's status and the calendar's lecture on now
 /// (`suggestion`, or null). With the menu bar, its last poll (one a second while recording), so the window adds no
 /// work; in a `--library` window, which has no menu bar, the engine is asked.
 pub fn window_status(app: &AppHandle) -> Value {
     if app.tray_by_id(TRAY).is_some() {
-        let bar = app.state::<MenuBar>();
-        let st = bar.0.lock().unwrap();
-        let suggestion = st.suggestion.as_ref().map(|s| json!({"course": s.course, "range": s.range}));
-        let status = if st.status.is_null() { json!({"state": "idle"}) } else { st.status.clone() };
-        return json!({"status": status, "suggestion": suggestion});
+        return window_activity(&app.state::<MenuBar>().0.lock().unwrap());
     }
     let status = engine(app).call("status", json!({})).unwrap_or_else(|_| json!({"state": "idle"}));
     json!({"status": status, "suggestion": null})
