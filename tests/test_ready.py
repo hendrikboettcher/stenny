@@ -172,7 +172,7 @@ def test_removing_a_ready_lecture_leaves_the_file(cfg, tmp_path, monkeypatch):
     rid = call(cfg, "add_recording", course="Calculus", path=str(meeting))["ready"]["id"]
     monkeypatch.setattr(jobs, "on_ac_power", lambda: False)
     call(cfg, "transcribe_ready", course="Calculus", id=rid)  # waits for power
-    assert call(cfg, "remove_ready", course="Calculus", id=rid) == {"removed": True}
+    assert call(cfg, "remove_ready", course="Calculus", id=rid)["removed"] is True
     assert [e["folder"] for e in calculus(cfg)] == ["2026-10-15", "2026-10-29"]
     assert jobs.pending() == [] and meeting.exists() and digest(meeting) == before
     reply = app_server.handle(cfg, {"id": 1, "method": "remove_ready", "params": {"course": "Calculus", "id": rid}})
@@ -235,3 +235,15 @@ def test_stennys_own_audio_dates_by_its_name(tmp_path):
     kept = audio.archive(sent, tmp_path / "out" / "2026-10-20.opus", when=datetime(2026, 10, 20, 10, 15))
     assert audio.recorded_at(kept) == datetime(2026, 10, 20, 10, 15)
     assert audio.probe(kept)["audio"] and audio.probe(tmp_path / "out") is None
+
+
+def test_undo_adds_a_removed_file_again_as_it_was(cfg, tmp_path):
+    """The window's Undo after Remove: the same file back at the date and in the language it had."""
+    meeting = recording(tmp_path / "meeting.m4a", when="2026-10-22T08:30:00Z")
+    rid = call(cfg, "add_recording", course="Calculus", path=str(meeting))["ready"]["id"]
+    call(cfg, "set_ready", course="Calculus", id=rid, date="2026-10-23", language="de")
+    restore = call(cfg, "remove_ready", course="Calculus", id=rid)["restore"]
+    assert restore == {"path": str(meeting.resolve()), "language": "de", "date": "2026-10-23"}
+    entry = call(cfg, "restore_ready", course="Calculus", **restore)
+    assert (entry["status"], entry["folder"], entry["language"]) == ("ready", "2026-10-23", "de")
+    assert [e["folder"] for e in calculus(cfg)] == ["2026-10-15", "2026-10-23", "2026-10-29"]

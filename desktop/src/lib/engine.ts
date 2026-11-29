@@ -225,7 +225,11 @@ export const setReady = (e: Entry, change: { date?: string; language?: string })
 // Transcribe a recording (an Entry back), or Add a transcript ({added, folder}: it's a lecture in that folder now)
 export const transcribeReady = (e: Entry, now = false) =>
   engine<Entry & { added?: boolean }>("transcribe_ready", { ...which(e), now });
-export const removeReady = (e: Entry) => engine<{ removed: boolean }>("remove_ready", which(e));
+export type ReadyBack = { path: string; language: string | null; date: string };
+export const removeReady = (e: Entry) => engine<{ removed: boolean; restore: ReadyBack }>("remove_ready", which(e));
+// Undo for Remove: the same file again, at its date and in its language
+export const restoreReady = (course: string, event: boolean, back: ReadyBack) =>
+  engine<Entry>("restore_ready", { course, event, ...back });
 export const openTranscript = (path: string) => (inApp ? invoke("open_transcript", { path }) : console.log("open", path));
 export const reveal = (path: string) => (inApp ? invoke("reveal", { path }) : console.log("reveal", path));
 // the system's share menu for these files: on macOS below `anchor` (the Share button), on Windows the Share panel
@@ -247,11 +251,19 @@ async function coursesChanged<T>(done: Promise<T>): Promise<T> {
 // Renaming, deleting (to the Trash or Recycle Bin) and the course list (src/stenny/manage.py, courses.py)
 export const renameLecture = (e: Entry, title: string) =>
   engine<{ title: string | null }>("rename_lecture", { ...where(e), title });
-export const deleteLecture = (e: Entry) => engine<{ message: string }>("delete_lecture", where(e));
-export const renameCourse = (course: string, event: boolean, name: string) =>
-  coursesChanged(engine<{ name: string }>("rename_course", { course, event, name }));
+// what went where in the Trash or Recycle Bin, for Undo (manage.put_back)
+export type Moved = { from: string; to: string | null }[];
+export const deleteLecture = (e: Entry) =>
+  engine<{ message: string; undo: { moved: Moved } }>("delete_lecture", where(e));
+export const restoreLecture = (e: Entry, moved: Moved) => engine<{ message: string }>("restore_lecture", { ...where(e), moved });
+// `undo`: renamed back by Undo, so the course's calendar words are as they were
+export const renameCourse = (course: string, event: boolean, name: string, undo = false) =>
+  coursesChanged(engine<{ name: string }>("rename_course", { course, event, name, undo }));
+// `back`: it was a removed course, brought back
 export const addCourse = (name: string, language: string, alias: string) =>
-  coursesChanged(engine<{ message: string }>("add_course", { name, language, alias }));
+  coursesChanged(engine<{ message: string; back: boolean }>("add_course", { name, language, alias }));
+// Undo for adding a new course: out of the list again, while nothing was recorded for it
+export const forgetCourse = (course: string) => coursesChanged(engine<{ message: string }>("forget_course", { course }));
 // to the clipboard (in a browser during development: the browser's)
 // What the library shows, for the app menu's items that act on it (src-tauri/src/app_menu.rs; macOS only, harmless
 // elsewhere): the next lecture's number if a course is shown and may record now, and what the lecture shown allows.
@@ -259,8 +271,11 @@ export type MenuState = { record: number | null; addFile: boolean; transcript: b
 export const menuState = (state: MenuState) => { if (inApp) invoke("menu_state", { state }).catch(() => {}); };
 export const copyText = (text: string) => (inApp ? invoke<void>("copy_text", { text }) : navigator.clipboard.writeText(text));
 // a whole course or talk and all its recordings to the Trash (Recycle Bin on Windows)
+export type CourseBack = { moved: Moved; config: string | null; consent: string[] };
 export const deleteCourse = (course: string, event: boolean) =>
-  coursesChanged(engine<{ message: string }>("delete_course", { course, event }));
+  coursesChanged(engine<{ message: string; undo: CourseBack }>("delete_course", { course, event }));
+export const restoreCourse = (course: string, event: boolean, back: CourseBack) =>
+  coursesChanged(engine<{ message: string }>("restore_course", { course, event, ...back }));
 export const removeCourse = (course: string) => coursesChanged(engine<{ message: string }>("remove_course", { course }));
 // a removed course back: `add` restores it with its earlier settings (the language counts only for a new one)
 export const bringBack = (course: string) =>

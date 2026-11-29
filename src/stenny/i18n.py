@@ -152,6 +152,18 @@ DE = {
     "There's no talk called '{name}'.": "Es gibt keinen Vortrag namens „{name}“.",
     "There's no course called '{name}'.": "Es gibt keinen Kurs namens „{name}“.",
     "Moved {name} to the {trash}.": "{name} in den {trash} gelegt.",
+    "Stenny doesn't know where that was any more.": "Stenny weiß nicht mehr, wo das war.",
+    "Stenny only puts back what it moved to the {trash} itself.":
+        "Stenny legt nur zurück, was es selbst in den {trash} gelegt hat.",
+    "{name} can't be put back: something else is in its place now.":
+        "{name} kann nicht zurückgelegt werden: An seiner Stelle ist jetzt etwas anderes.",
+    "{name} isn't in the {trash} any more.": "{name} ist nicht mehr im {trash}.",
+    "Put back: {name}, {folder}.": "Zurückgelegt: {name}, {folder}.",
+    "That isn't {name}'s part of the config.": "Das ist nicht der Abschnitt von {name} in der Konfiguration.",
+    "{name} is back.": "{name} ist wieder da.",
+    "{name} has recordings now, so it stays. Remove it from the course list instead.":
+        "{name} hat inzwischen Aufnahmen und bleibt deshalb. Entferne den Kurs stattdessen aus der Kursliste.",
+    "Removed {name}.": "{name} entfernt.",
     "Course '{name}' isn't written as its own table in the config.":
         "Der Kurs „{name}“ hat in der Konfiguration keinen eigenen Abschnitt.",
     "A course needs a name.": "Bitte gib dem Kurs einen Namen.",
