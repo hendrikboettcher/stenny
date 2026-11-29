@@ -146,6 +146,7 @@
   $effect(() => {
     if (history.changes === seenChanges) return;
     seenChanges = history.changes;
+    if (history.failed) error = history.failed; // Undo couldn't (lib/undo.svelte.ts): said where Settings says errors
     untrack(async () => {
       try {
         s = await engine<Settings>("preferences");

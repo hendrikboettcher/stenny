@@ -763,22 +763,14 @@
     if (selectedId?.startsWith(`${kind}/${from}/`)) selectedId = `${kind}/${to}/${selectedId.slice(kind.length + from.length + 2)}`;
   };
 
-  // ⌘Z / ⇧⌘Z (Ctrl+Z, Ctrl+Y on Windows): the window's last change undone or done again (lib/undo.svelte.ts). It
-  // says so for a moment at the bottom, as what changed may be in another course; not while a sheet asks something.
-  let toast = $state<{ text: string; error?: boolean } | null>(null);
-  let toastTimer: ReturnType<typeof setTimeout> | undefined;
-  function say(text: string, error = false) {
-    toast = { text, error };
-    clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => (toast = null), error ? 6000 : 2400);
-  }
+  // ⌘Z / ⇧⌘Z (Ctrl+Z, Ctrl+Y on Windows): the window's last change undone or done again (lib/undo.svelte.ts), not
+  // while a sheet asks something. It says nothing: the change itself shows. Only when it fails, the notice says why.
   async function undoRedo(redo: boolean) {
     if (ask || editing) return;
     menu = null;
     const done = await step(redo);
     if (!done?.step) return; // one is still under way, or nothing to undo: then nothing happens
-    if (done.error) say(t(redo ? "undo.redoFailed" : "undo.failed", { error: done.error }), true);
-    else say(t(redo ? "undo.redone" : "undo.undone", { name: done.step.name }));
+    if (done.error) notice = { text: done.error, error: true };
     await reload();
   }
 
@@ -1503,10 +1495,6 @@
   {/if}
 {/if}
 
-{#if toast}
-  <div class="toast" class:error={toast.error} role="status" transition:fade={{ duration: still() ? 0 : 160 }}>{toast.text}</div>
-{/if}
-
 <style>
   /* The library: the sidebar and the list on the canvas, the open lecture on a white card beside them, like the
      docs on stenny.eu. Library and Settings fill the window; both are there for a moment while one dissolves into
@@ -1819,13 +1807,6 @@
   .talk-hint { margin: 8px 0 0; font-size: 12.5px; color: var(--muted); }
   .notice { margin: 12px 0 0; color: var(--muted); }
   .notice.error { color: var(--rec); }
-  /* Undo's word for a moment: over everything, bottom middle, never in the way of a click */
-  .toast {
-    position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%); z-index: 50; pointer-events: none;
-    max-width: min(520px, calc(100vw - 32px)); padding: 8px 14px; border-radius: 10px;
-    background: var(--surface); color: var(--ink); box-shadow: var(--shadow-sm); font-size: 13px; text-align: center;
-  }
-  .toast.error { color: var(--rec); }
   .link { border: 0; background: none; padding: 0; text-decoration: underline; text-underline-offset: 2px; color: var(--accent); }
 
   hr { border: 0; border-top: 1px solid var(--hairline); margin: 30px 0 26px; }

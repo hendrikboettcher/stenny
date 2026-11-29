@@ -99,7 +99,7 @@ Undo and Redo (⌘Z / ⇧⌘Z, Edit ▸ Undo and Redo; Ctrl+Z / Ctrl+Y or Ctrl+S
 in the window: renaming, deleting a lecture, course or talk (it comes back out of the Trash or Recycle Bin,
 src/stenny/manage.py `put_back`, its numbers and config part too), adding, removing and bringing back a course,
 files added and a ready recording's date, language or removal, also from Settings ▸ Courses (src/lib/undo.svelte.ts,
-src/lib/changes.ts; "Undone: …" for a moment at the bottom). In a text field the keys stay the field's. On a Mac the
+src/lib/changes.ts; it says nothing when it works, only why it couldn't). In a text field the keys stay the field's. On a Mac the
 menu's Undo and Redo are Stenny's own items, which send "edit" to the window in front (app_menu.rs).
 The library window's footer opens Settings… in the same window (also ⌘, or Stenny ▸ Settings…; Ctrl+, on Windows) (src/lib/Settings.svelte, Escape goes back): general (language, open at login, the pause shortcut,
 where the files are), recording (microphone, backup microphone, live draft, keeping audio), the AI step (Claude Code,

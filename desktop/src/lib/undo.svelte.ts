@@ -8,8 +8,10 @@
 // send "edit" to the window in front, and `editCommand` decides there (the field's undo, else Stenny's). Windows has
 // no app menu, so the keys are caught here; so they are in a browser during development.
 
+import { t } from "$lib/i18n.svelte";
+
 export interface Step {
-  name: string; // what it was, for "Undone: …" ("Delete Lecture 3 of Statistics")
+  name: string; // what it was, for when it can't be undone: "Couldn't undo “Delete Lecture 3”: …"
   undo: () => Promise<unknown>;
   redo: () => Promise<unknown>;
 }
@@ -18,8 +20,9 @@ const MAX = 50;
 const done: Step[] = [];
 const undone: Step[] = [];
 let running = false;
-// counts up after every undo or redo, so views showing what changed (Settings ▸ Courses) look again
-export const history = $state({ changes: 0 });
+// counts up after every undo or redo, so views showing what changed (Settings ▸ Courses) look again; `failed`: why the
+// last one didn't work, for the window to say (Undo says nothing when it works: the change itself shows)
+export const history = $state<{ changes: number; failed: string | null }>({ changes: 0, failed: null });
 
 /** A change the window just made, with its way back. Anything new done ends what could be redone. */
 export function did(step: Step) {
@@ -41,10 +44,12 @@ export async function step(redo: boolean): Promise<Outcome | null> {
   try {
     await (redo ? s.redo() : s.undo());
     to.push(s);
+    history.failed = null;
     return { step: s, redo };
   } catch (e) {
     from.push(s);
-    return { step: s, redo, error: String(e) };
+    history.failed = t(redo ? "undo.redoFailed" : "undo.failed", { name: s.name, error: String(e) });
+    return { step: s, redo, error: history.failed };
   } finally {
     running = false;
     history.changes += 1;
