@@ -1717,7 +1717,7 @@
 
   /* Detail: the open lecture on a white card */
   /* above the list's bottom band, so its shadow falls on the list evenly */
-  .detail { position: relative; z-index: 6; overflow-y: auto; min-width: 0; background: var(--surface); border-radius: var(--r-card); box-shadow: var(--shadow); }
+  .detail { position: relative; z-index: 6; overflow-y: auto; min-width: 0; background: var(--surface); border-radius: var(--r-card); box-shadow: var(--shadow-pane); }
   /* the page fills the card, whatever the window's width; a word or link too long for a narrow window breaks
      rather than pushing the page sideways */
   article { padding: 30px 44px 48px; overflow-wrap: break-word; }
