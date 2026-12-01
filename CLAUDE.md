@@ -118,9 +118,14 @@ desktop/          the new app (in development, replaces app/): Tauri 2 + Svelte 
 desktop/stenny-rec/  `stenny-rec.exe`, the microphone recorder on Windows (Rust, WASAPI): the Swift stenny-rec's
                   command line, file (16 kHz mono s16le, appended) and exit codes; stops on `stop` on stdin (Windows
                   has no SIGTERM), `--list-json` for the engine's device list; scripts/stenny-rec.sh bundles it
-connector/        the Claude Desktop extension (.mcpb): manifest.json, server/index.js (runs `stenny mcp` with the
-                  engine inside the app, else an installed `stenny`/`stenny.exe`), build.sh → dist/Stenny.mcpb (icon.png committed,
-                  drawn by app/make-icon.swift: `build.sh --icon`)
+plugin/           Stenny's Claude plugin for Claude's directory (Cowork, Claude Code; chat ignores local servers):
+                  .claude-plugin/plugin.json (version = Stenny's), .mcp.json (`node server/index.js`), skills/study,
+                  README.md (the listing's text); server/index.js runs `stenny mcp` with the engine inside the app,
+                  else an installed `stenny`/`stenny.exe`, and is shared with the extension; .claude-plugin/icon.png
+                  (drawn by app/make-icon.swift: `connector/build.sh --icon`). .claude-plugin/marketplace.json at the top makes
+                  this repo a marketplace for it. tests/test_plugin.py + CI's `claude plugin validate` check it
+connector/        the Claude Desktop extension (.mcpb), for chats: manifest.json, build.sh → dist/Stenny.mcpb (with
+                  plugin/server/index.js and plugin/.claude-plugin/icon.png)
 tests/            pytest, no model downloads needed
 bench/            engine benchmark scripts
 ```
@@ -172,6 +177,7 @@ uv run stenny add <audio> --course "<name>" [--lang fr] [--no-llm]
 uv run stenny refresh "<course>" <YYYY-MM-DD[ (n)]>   # AI step again (glossary edits), no Whisper
 uv run stenny courses                 # list configured courses
 uv run stenny mcp                     # the connector for Claude (MCP over stdio); --desktop-config: its config entry
+claude plugin validate ./plugin --strict --profile directory   # Stenny's Claude plugin, the directory's checks
 connector/build.sh                     # dist/Stenny.mcpb, the one-click Claude Desktop extension (macOS or Git Bash)
 desktop/scripts/ffmpeg-windows.sh      # the pinned, checksummed LGPL ffmpeg/ffprobe for the Windows installer
 uv run python bench/run_bench.py       # engine benchmark

@@ -180,8 +180,8 @@ _COPY = "STENNY_CONNECTOR_COPY"  # set for the copy below, so that it serves the
 def developer_copy() -> list[str] | None:
     """`[connector] stenny` in config.toml, only for developers: another Stenny serves the connector instead, e.g. a
     development checkout. None when it's not set, not there, or this is that copy already. Here and not in the
-    extension's starter (connector/server/index.js), which would need a Python start of its own to find the config
-    before Claude gets an answer."""
+    starter of the extension and plugin (plugin/server/index.js), which would need a Python start of its own to find
+    the config before Claude gets an answer."""
     if os.environ.get(_COPY):
         return None
     try:

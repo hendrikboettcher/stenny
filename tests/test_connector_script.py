@@ -1,5 +1,6 @@
-"""connector/server/index.js, the Claude Desktop extension's starter: which Stenny it finds and runs. It runs with
-Node (Claude Desktop's own on users' computers); skipped where there's no `node`."""
+"""plugin/server/index.js, the starter of Stenny's Claude plugin and extension: which Stenny it finds and runs. It
+runs with Node (Claude Desktop's own for the extension, the computer's for the plugin); skipped where there's no
+`node`."""
 
 import json
 import os
@@ -10,7 +11,7 @@ from pathlib import Path
 
 import pytest
 
-SCRIPT = Path(__file__).resolve().parents[1] / "connector" / "server" / "index.js"
+SCRIPT = Path(__file__).resolve().parents[1] / "plugin" / "server" / "index.js"
 NODE = shutil.which("node")
 pytestmark = pytest.mark.skipif(NODE is None, reason="needs Node.js")
 posix = pytest.mark.skipif(sys.platform == "win32", reason="a Mac's Stenny.app")
@@ -46,7 +47,7 @@ def mac_app_engine(home: Path, log: Path) -> Path:
     (engine / "stenny-engine.json").write_text("{}", encoding="utf-8")
     python = engine / "bin/python3"
     python.write_text("#!/bin/sh\n"
-                      f'echo "$PYTHONDONTWRITEBYTECODE ${{PYTHONHOME:-none}} $*" >> "{log}"\n'
+                      f'echo "$*" >> "{log}"\n'
                       f'exec "{sys.executable}" "$@"\n', encoding="utf-8")
     python.chmod(0o755)
     return python
@@ -87,7 +88,7 @@ def test_the_engine_inside_the_app_comes_before_an_older_stenny(home):
     older.write_text("#!/bin/sh\nexit 1\n", encoding="utf-8")
     older.chmod(0o755)
     found = candidates(env)
-    assert found[0] == {"program": str(python), "args": ["-m", "stenny"], "app": True}
+    assert found[0] == {"program": str(python), "args": ["-E", "-B", "-X", "utf8", "-m", "stenny"], "app": True}
     assert found[1]["program"] == str(older) and found[1]["app"] is False
 
 
@@ -102,7 +103,8 @@ def test_an_app_without_its_engine_isnt_taken(home):
 
 @posix
 def test_runs_the_apps_engine_as_the_app_does(home):
-    """`python -m stenny mcp` from the app's engine answers Claude: no PYTHONHOME, no bytecode written."""
+    """`python -m stenny mcp` from the app's engine answers Claude, with another Python's PYTHONHOME around: -E ignores
+    it, -B writes no bytecode into the app."""
     home, env = home
     log = home / "log"
     mac_app_engine(home, log)
@@ -111,7 +113,7 @@ def test_runs_the_apps_engine_as_the_app_does(home):
     tools = {t["name"] for t in next(r for r in replies if r.get("id") == 2)["result"]["tools"]}
     assert "list_courses" in tools and "stenny_setup_problem" not in tools
     # started once, at once: no Python start of its own before it (Claude's Cowork and Code sessions don't wait)
-    assert log.read_text(encoding="utf-8").splitlines() == ["1 none -m stenny mcp"]
+    assert log.read_text(encoding="utf-8").splitlines() == ["-E -B -X utf8 -m stenny mcp"]
 
 
 @posix
@@ -141,4 +143,5 @@ def test_windows_finds_the_engine_next_to_stenny_exe(home):
     engine.mkdir(parents=True)
     (engine / "stenny-engine.json").write_text("{}", encoding="utf-8")
     (engine / "python.exe").write_bytes(b"")
-    assert candidates(env)[0] == {"program": str(engine / "python.exe"), "args": ["-m", "stenny"], "app": True}
+    assert candidates(env)[0] == {"program": str(engine / "python.exe"), "args": ["-E", "-B", "-X", "utf8", "-m", "stenny"],
+                                  "app": True}

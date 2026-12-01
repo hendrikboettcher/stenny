@@ -56,6 +56,13 @@ jobs:
         run: uv sync --locked --group dev
       - name: Tests
         run: uv run pytest -q
+      # Stenny's Claude plugin (plugin/) and its marketplace pass the checks Claude's directory runs on a submission
+      # (tests/test_plugin.py has the rest). Claude Code pinned, so a new check shows up as a change of ours.
+      - name: Claude plugin
+        shell: bash
+        run: |
+          npx --yes @anthropic-ai/claude-code@2.1.309 plugin validate .
+          npx --yes @anthropic-ai/claude-code@2.1.309 plugin validate ./plugin --strict --profile directory
       # the install and uninstall lines users paste: at least they parse (zsh -n on a Mac, PowerShell's parser on
       # Windows, in Windows PowerShell 5.1 like `irm | iex`)
       - name: Install scripts parse (macOS)

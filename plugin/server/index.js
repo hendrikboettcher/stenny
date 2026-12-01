@@ -1,9 +1,11 @@
-// Starts `stenny mcp` (the connector, see src/stenny/mcp_server.py) for Claude Desktop and hands it stdin/stdout.
+// Starts `stenny mcp` (the connector, see src/stenny/mcp_server.py) for Claude and hands it stdin/stdout.
 // The connector lives in the Stenny installed on this computer, so it reads the same lectures and config as the
-// app. This file only finds that Stenny; it runs on the Node.js built into Claude Desktop (macOS and Windows).
+// app. This file only finds that Stenny. Two ways in share it (macOS and Windows):
+//   - Stenny's Claude plugin (plugin/, Claude's directory): Cowork and Claude Code start it with the computer's `node`
+//   - Stenny.mcpb, the Claude Desktop extension (connector/build.sh): Claude Desktop runs it on its built-in Node.js
 //
 // Which Stenny, first that works:
-//   1. the engine inside the Stenny app (#92): its own Python, run as `python -m stenny`, the same engine the app uses
+//   1. the engine inside the Stenny app (#92): its own Python, run as `python -E -B -X utf8 -m stenny`, the same engine the app uses
 //      (Stenny.app/Contents/Resources/engine on a Mac, engine\ next to Stenny.exe on Windows)
 //   2. a `stenny` command: what older setups installed with `uv tool install` (~/.local/bin), or one on the PATH
 // `node index.js --candidates` prints them (for tests and troubleshooting) without starting any.
@@ -26,20 +28,15 @@ const ENGINE_INFO = "stenny-engine.json"; // marks the app's engine (src/stenny/
 // engine inside the app.
 const command = (program, args = [], app = false) => ({ program, args, app });
 
-// The engine inside the app needs none of another Python's settings, and must never write a .pyc into the app (its
-// files come with theirs, and writing there would break the app's signature): as the app starts it (engine.rs).
-function env(c) {
-  const out = { ...process.env, PYTHONUTF8: "1", PYTHONIOENCODING: "utf-8" };
-  if (c.app) {
-    delete out.PYTHONHOME;
-    delete out.PYTHONPATH;
-    out.PYTHONDONTWRITEBYTECODE = "1";
-  }
-  return out;
-}
+// The engine inside the app needs none of another Python's settings (-E: no PYTHONHOME, PYTHONPATH …), must never
+// write a .pyc into the app (-B: its files come with theirs, and writing there would break the app's signature), and
+// speaks UTF-8 (-X utf8), as the app starts it (engine.rs). Flags, not a changed copy of the environment: Stenny is
+// started with Claude's environment as it is, and this file never reads it whole (Claude's directory refuses a
+// plugin that does, as a way to send credentials elsewhere).
+const APP_PYTHON = ["-E", "-B", "-X", "utf8", "-m", "stenny"];
 
 function runSync(c, args) {
-  return spawnSync(c.program, [...c.args, ...args], { encoding: "utf8", timeout: 30000, env: env(c), windowsHide: true });
+  return spawnSync(c.program, [...c.args, ...args], { encoding: "utf8", timeout: 30000, windowsHide: true });
 }
 
 // Windows: where the app may be installed, most likely first, like paths.app_dirs_windows(): the folder its
@@ -68,7 +65,7 @@ function appEngines() {
         path.join(apps, "Stenny.app", "Contents", "Resources", "engine"));
   return engines
     .filter((e) => fs.existsSync(path.join(e, ENGINE_INFO)))
-    .map((e) => command(windows ? path.join(e, "python.exe") : path.join(e, "bin", "python3"), ["-m", "stenny"], true))
+    .map((e) => command(windows ? path.join(e, "python.exe") : path.join(e, "bin", "python3"), APP_PYTHON, true))
     .filter((c) => fs.existsSync(c.program));
 }
 
@@ -142,7 +139,7 @@ function explain(problem) {
 function run(c) {
   // Pipes, not "inherit": Claude Desktop runs this file in its built-in Node, whose stdin/stdout aren't plain
   // file descriptors a child process could take over.
-  const child = spawn(c.program, [...c.args, "mcp"], { stdio: ["pipe", "pipe", "pipe"], env: env(c), windowsHide: true });
+  const child = spawn(c.program, [...c.args, "mcp"], { stdio: ["pipe", "pipe", "pipe"], windowsHide: true });
   process.stdin.pipe(child.stdin);
   child.stdout.pipe(process.stdout);
   child.stderr.pipe(process.stderr);
@@ -165,7 +162,7 @@ if (process.argv.includes("--candidates")) {
     explain(
       found.length
         ? `The Stenny installed here (${found[0].program}) is older than the Claude connector. Update Stenny (Check ` +
-            "for Updates… in Stenny's window), then turn the Stenny extension off and on in Claude's Settings."
+            "for Updates… in Stenny's window), then quit and reopen Claude."
         : "Stenny isn't installed on this computer. Install it first: https://stenny.eu"
     );
   }

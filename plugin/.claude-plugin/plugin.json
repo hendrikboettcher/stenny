@@ -1,0 +1,18 @@
+{
+  "name": "stenny",
+  "displayName": "Stenny",
+  "version": "0.6.0",
+  "description": "Study with your lecture transcripts from Stenny: Claude reads the lecture transcripts, summaries and glossaries Stenny made on your computer, and cites the lecture and time.",
+  "author": {
+    "name": "Hendrik Böttcher",
+    "url": "https://stenny.eu"
+  },
+  "homepage": "https://stenny.eu",
+  "repository": "https://github.com/hendrikboettcher/stenny",
+  "license": "MIT",
+  "keywords": ["lectures", "transcripts", "study", "university", "whisper"],
+  "icon": "./.claude-plugin/icon.png",
+  "documentationUrl": "https://stenny.eu",
+  "supportUrl": "https://github.com/hendrikboettcher/stenny/issues",
+  "privacyPolicyUrl": "https://stenny.eu/privacy"
+}

@@ -1,0 +1,15 @@
+{
+  "name": "stenny",
+  "owner": {
+    "name": "Hendrik Böttcher",
+    "url": "https://stenny.eu"
+  },
+  "description": "Stenny's Claude plugin: study with your lecture transcripts from Stenny.",
+  "plugins": [
+    {
+      "name": "stenny",
+      "source": "./plugin",
+      "description": "Study with your lecture transcripts from Stenny, in Cowork and Claude Code."
+    }
+  ]
+}
