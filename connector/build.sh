@@ -4,7 +4,7 @@
 # starter it shares with Stenny's Claude plugin (plugin/, for Cowork and Claude Code). The same file works on macOS and
 # Windows.
 # Needs Node.js (npx) for Anthropic's mcpb packer; runs on a Mac and in Git Bash on Windows (CI's installer job).
-#   connector/build.sh          the extension, with the committed icon (plugin/icon.png, the plugin's too)
+#   connector/build.sh          the extension, with the committed icon (plugin/.claude-plugin/icon.png, the plugin's too)
 #   connector/build.sh --icon   draws icon.png again from the app icon first (a Mac with Swift: app/make-icon.swift)
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -21,12 +21,12 @@ if [[ "${1:-}" == "--icon" ]]; then
     # a palette PNG (~7 KB instead of ~140 KB): see the size check below
     uv run -q --no-project --with pillow python -I -c "import sys; from PIL import Image; \
 Image.open(sys.argv[1]).convert('RGBA').quantize(colors=128, method=Image.Quantize.FASTOCTREE).save(sys.argv[2], optimize=True)" \
-        "$WORK/icon-full.png" plugin/icon.png
+        "$WORK/icon-full.png" plugin/.claude-plugin/icon.png
 fi
 
 mkdir -p "$WORK/bundle/server" dist
 cp plugin/server/index.js "$WORK/bundle/server/"
-cp plugin/icon.png "$WORK/bundle/icon.png"
+cp plugin/.claude-plugin/icon.png "$WORK/bundle/icon.png"
 # the manifest with the package's version, so the extension and Stenny never disagree
 sed "s/\"version\": \"[^\"]*\"/\"version\": \"$VERSION\"/" connector/manifest.json > "$WORK/bundle/manifest.json"
 

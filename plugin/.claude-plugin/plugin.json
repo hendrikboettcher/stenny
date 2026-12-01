@@ -11,7 +11,7 @@
   "repository": "https://github.com/hendrikboettcher/stenny",
   "license": "MIT",
   "keywords": ["lectures", "transcripts", "study", "university", "whisper"],
-  "icon": "./icon.png",
+  "icon": "./.claude-plugin/icon.png",
   "documentationUrl": "https://stenny.eu",
   "supportUrl": "https://github.com/hendrikboettcher/stenny/issues",
   "privacyPolicyUrl": "https://stenny.eu/privacy"

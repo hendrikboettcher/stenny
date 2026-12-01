@@ -26,8 +26,9 @@ def test_the_manifest_names_stenny_at_stennys_version():
     assert (PLUGIN / m["icon"]).is_file()
     for key in ("homepage", "documentationUrl", "supportUrl", "privacyPolicyUrl"):
         assert m[key].startswith("https://")
-    # only the manifest in .claude-plugin/
-    assert [p.name for p in (PLUGIN / ".claude-plugin").iterdir()] == ["plugin.json"]
+    # the manifest and the listing's icon in .claude-plugin/, where the directory looks for it
+    assert sorted(p.name for p in (PLUGIN / ".claude-plugin").iterdir()) == ["icon.png", "plugin.json"]
+    assert m["icon"] == "./.claude-plugin/icon.png"
 
 
 def test_the_server_is_the_shared_starter_run_by_node():
@@ -37,7 +38,7 @@ def test_the_server_is_the_shared_starter_run_by_node():
     assert servers == {"stenny": {"command": "node", "args": ["${CLAUDE_PLUGIN_ROOT}/server/index.js"]}}
     assert (PLUGIN / "server/index.js").is_file()
     build = (ROOT / "connector/build.sh").read_text(encoding="utf-8")
-    assert "cp plugin/server/index.js" in build and "cp plugin/icon.png" in build
+    assert "cp plugin/server/index.js" in build and "cp plugin/.claude-plugin/icon.png" in build
 
 
 def test_readme_and_license():

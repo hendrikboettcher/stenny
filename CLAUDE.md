@@ -121,11 +121,11 @@ desktop/stenny-rec/  `stenny-rec.exe`, the microphone recorder on Windows (Rust,
 plugin/           Stenny's Claude plugin for Claude's directory (Cowork, Claude Code; chat ignores local servers):
                   .claude-plugin/plugin.json (version = Stenny's), .mcp.json (`node server/index.js`), skills/study,
                   README.md (the listing's text); server/index.js runs `stenny mcp` with the engine inside the app,
-                  else an installed `stenny`/`stenny.exe`, and is shared with the extension; icon.png (drawn by
-                  app/make-icon.swift: `connector/build.sh --icon`). .claude-plugin/marketplace.json at the top makes
+                  else an installed `stenny`/`stenny.exe`, and is shared with the extension; .claude-plugin/icon.png
+                  (drawn by app/make-icon.swift: `connector/build.sh --icon`). .claude-plugin/marketplace.json at the top makes
                   this repo a marketplace for it. tests/test_plugin.py + CI's `claude plugin validate` check it
 connector/        the Claude Desktop extension (.mcpb), for chats: manifest.json, build.sh → dist/Stenny.mcpb (with
-                  plugin/server/index.js and plugin/icon.png)
+                  plugin/server/index.js and plugin/.claude-plugin/icon.png)
 tests/            pytest, no model downloads needed
 bench/            engine benchmark scripts
 ```
