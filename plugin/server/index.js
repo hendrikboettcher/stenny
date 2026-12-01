@@ -1,6 +1,8 @@
-// Starts `stenny mcp` (the connector, see src/stenny/mcp_server.py) for Claude Desktop and hands it stdin/stdout.
+// Starts `stenny mcp` (the connector, see src/stenny/mcp_server.py) for Claude and hands it stdin/stdout.
 // The connector lives in the Stenny installed on this computer, so it reads the same lectures and config as the
-// app. This file only finds that Stenny; it runs on the Node.js built into Claude Desktop (macOS and Windows).
+// app. This file only finds that Stenny. Two ways in share it (macOS and Windows):
+//   - Stenny's Claude plugin (plugin/, Claude's directory): Cowork and Claude Code start it with the computer's `node`
+//   - Stenny.mcpb, the Claude Desktop extension (connector/build.sh): Claude Desktop runs it on its built-in Node.js
 //
 // Which Stenny, first that works:
 //   1. the engine inside the Stenny app (#92): its own Python, run as `python -m stenny`, the same engine the app uses
@@ -165,7 +167,7 @@ if (process.argv.includes("--candidates")) {
     explain(
       found.length
         ? `The Stenny installed here (${found[0].program}) is older than the Claude connector. Update Stenny (Check ` +
-            "for Updates… in Stenny's window), then turn the Stenny extension off and on in Claude's Settings."
+            "for Updates… in Stenny's window), then quit and reopen Claude."
         : "Stenny isn't installed on this computer. Install it first: https://stenny.eu"
     );
   }

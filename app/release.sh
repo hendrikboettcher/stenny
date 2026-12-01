@@ -17,6 +17,10 @@ TAG="v$VERSION"
 APP_VERSION="$(sed -n 's/^  "version": "\(.*\)",$/\1/p' desktop/src-tauri/tauri.conf.json)"
 [[ "$APP_VERSION" == "$VERSION" ]] \
     || { echo "❌ The app says $APP_VERSION, pyproject.toml $VERSION: give both the same version."; exit 1; }
+# Claude's directory publishes a new version of Stenny's plugin only when plugin.json's version is raised
+PLUGIN_VERSION="$(sed -n 's/^  "version": "\(.*\)",$/\1/p' plugin/.claude-plugin/plugin.json)"
+[[ "$PLUGIN_VERSION" == "$VERSION" ]] \
+    || { echo "❌ plugin/.claude-plugin/plugin.json says $PLUGIN_VERSION, pyproject.toml $VERSION: give both the same version."; exit 1; }
 security find-identity -p codesigning | grep -q '"Stenny Dev"' \
     || { echo "❌ No \"Stenny Dev\" certificate: run app/make-cert.sh, and keep it for every release."; exit 1; }
 # The updater's key signs the update (Check for Updates…, desktop/src-tauri/src/updater.rs): $TAURI_SIGNING_PRIVATE_KEY

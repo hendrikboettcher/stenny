@@ -1,5 +1,6 @@
-"""connector/server/index.js, the Claude Desktop extension's starter: which Stenny it finds and runs. It runs with
-Node (Claude Desktop's own on users' computers); skipped where there's no `node`."""
+"""plugin/server/index.js, the starter of Stenny's Claude plugin and extension: which Stenny it finds and runs. It
+runs with Node (Claude Desktop's own for the extension, the computer's for the plugin); skipped where there's no
+`node`."""
 
 import json
 import os
@@ -10,7 +11,7 @@ from pathlib import Path
 
 import pytest
 
-SCRIPT = Path(__file__).resolve().parents[1] / "connector" / "server" / "index.js"
+SCRIPT = Path(__file__).resolve().parents[1] / "plugin" / "server" / "index.js"
 NODE = shutil.which("node")
 pytestmark = pytest.mark.skipif(NODE is None, reason="needs Node.js")
 posix = pytest.mark.skipif(sys.platform == "win32", reason="a Mac's Stenny.app")
