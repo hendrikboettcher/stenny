@@ -1275,15 +1275,15 @@
             {#if editable}
               <div class="ready-actions">
                 {#if text}
-                  <button class="pill primary small" onclick={() => addTranscript(e)} disabled={busy === "transcribe"}>
+                  <button class="pill primary" onclick={() => addTranscript(e)} disabled={busy === "transcribe"}>
                     {t("ready.add")}
                   </button>
                 {:else if e.status === "ready"}
-                  <button class="pill primary small" onclick={() => transcribe(e)} disabled={busy === "transcribe"}>
+                  <button class="pill primary" onclick={() => transcribe(e)} disabled={busy === "transcribe"}>
                     {busy === "transcribe" ? t("common.starting") : t("ready.transcribe")}
                   </button>
                 {:else}
-                  <button class="pill small" onclick={() => transcribe(e, true)} disabled={busy === "transcribe"}>
+                  <button class="pill" onclick={() => transcribe(e, true)} disabled={busy === "transcribe"}>
                     {busy === "transcribe" ? t("common.starting") : t("ready.now")}
                   </button>
                 {/if}
@@ -1738,7 +1738,8 @@
   .pick-wrap .menu button.on { color: var(--accent); font-weight: 500; }
   .ready-hint { margin-top: 4px !important; font-size: 13px !important; color: var(--muted); }
   .ready-hint.error { color: var(--rec); }
-  .ready-actions { display: flex; align-items: center; gap: 4px; margin-top: 12px; }
+  /* the same buttons as a lecture's actions, at the same size */
+  .ready-actions { display: flex; align-items: center; gap: 8px; margin-top: 14px; }
   .ready-actions .pill, .ready-actions .trash { margin: 0; }
   /* a transcript's card: where it comes from, above the sentence */
   .draft .source { display: flex; align-items: center; gap: 6px; margin: 0 0 6px; font-size: 12.5px; color: var(--muted); }
@@ -1747,16 +1748,15 @@
   .summary.preview .ts { margin: 0 4px 0 0; }
   /* an imported lecture: the note it carries, quietly under its details */
   .imported { margin: 10px 0 0; padding: 8px 12px; border-radius: var(--r-row); background: var(--sunken); color: var(--ink-2); font-size: 13px; line-height: 1.5; max-width: 46rem; }
-  .ready-actions .trash { width: 26px; height: 26px; border-radius: 8px; margin-left: 4px; }
-  .ready-actions .trash svg { width: 14px; height: 14px; }
 
   .draft { margin-top: 22px; padding: 14px 16px; border-radius: 14px; background: var(--sunken); }
   .draft p { margin: 0; font-size: 14.5px; line-height: 1.5; }
   .draft .status { margin-right: 6px; }
-  .draft .pill, .draft .trash { margin-top: 12px; }
+  /* a recording's card (not a ready one, whose buttons are in .ready-actions) */
+  .draft > .pill, .draft > .trash { margin-top: 12px; }
   /* the small pill's size here ("Make final transcript now"), so the two buttons stand equally tall */
-  .draft .trash { margin-left: 4px; vertical-align: top; width: 26px; height: 26px; border-radius: 8px; }
-  .draft .trash svg { width: 14px; height: 14px; }
+  .draft > .trash { margin-left: 4px; vertical-align: top; width: 26px; height: 26px; border-radius: 8px; }
+  .draft > .trash svg { width: 14px; height: 14px; }
 
   /* the heading renames in place: pointing at it shows a soft background and a faint pencil, clicking edits it */
   .title-button {
