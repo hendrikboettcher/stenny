@@ -1273,7 +1273,7 @@
             {#if hint}<p class="ready-hint" class:error={hint.error}>{hint.text}</p>{/if}
             {#if e.status === "finalizing" && e.final_pass}<FinalPass pass={e.final_pass} />{/if}
             {#if editable}
-              <div class="ready-actions">
+              <div class="card-actions">
                 {#if text}
                   <button class="pill primary" onclick={() => addTranscript(e)} disabled={busy === "transcribe"}>
                     {t("ready.add")}
@@ -1303,12 +1303,16 @@
               {selected.live?.warning || (selected.draft_note ?? t("lib.comesLater"))}
             </p>
             {#if selected.status === "finalizing" && selected.final_pass}<FinalPass pass={selected.final_pass} />{/if}
-            {#if selected.status === "queued"}
-              <button class="pill small" onclick={finish} disabled={busy === "finish"}>
-                {busy === "finish" ? t("common.starting") : t("lib.finishNow")}
-              </button>
+            {#if selected.status === "queued" || !isBusy(selected)}
+              <div class="card-actions">
+                {#if selected.status === "queued"}
+                  <button class="pill" onclick={finish} disabled={busy === "finish"}>
+                    {busy === "finish" ? t("common.starting") : t("lib.finishNow")}
+                  </button>
+                {/if}
+                {#if !isBusy(selected)}{@render trashButton(selected)}{/if}
+              </div>
             {/if}
-            {#if !isBusy(selected)}{@render trashButton(selected)}{/if}
           </div>
         {/if}
 
@@ -1738,9 +1742,9 @@
   .pick-wrap .menu button.on { color: var(--accent); font-weight: 500; }
   .ready-hint { margin-top: 4px !important; font-size: 13px !important; color: var(--muted); }
   .ready-hint.error { color: var(--rec); }
-  /* the same buttons as a lecture's actions, at the same size */
-  .ready-actions { display: flex; align-items: center; gap: 8px; margin-top: 14px; }
-  .ready-actions .pill, .ready-actions .trash { margin: 0; }
+  /* a ready or waiting card's buttons: the same as a lecture's actions, at the same size */
+  .card-actions { display: flex; align-items: center; gap: 8px; margin-top: 14px; }
+  .card-actions .pill, .card-actions .trash { margin: 0; }
   /* a transcript's card: where it comes from, above the sentence */
   .draft .source { display: flex; align-items: center; gap: 6px; margin: 0 0 6px; font-size: 12.5px; color: var(--muted); }
   .draft .source svg { width: 14px; height: 14px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.2; stroke-linecap: round; stroke-linejoin: round; }
@@ -1752,11 +1756,6 @@
   .draft { margin-top: 22px; padding: 14px 16px; border-radius: 14px; background: var(--sunken); }
   .draft p { margin: 0; font-size: 14.5px; line-height: 1.5; }
   .draft .status { margin-right: 6px; }
-  /* a recording's card (not a ready one, whose buttons are in .ready-actions) */
-  .draft > .pill, .draft > .trash { margin-top: 12px; }
-  /* the small pill's size here ("Make final transcript now"), so the two buttons stand equally tall */
-  .draft > .trash { margin-left: 4px; vertical-align: top; width: 26px; height: 26px; border-radius: 8px; }
-  .draft > .trash svg { width: 14px; height: 14px; }
 
   /* the heading renames in place: pointing at it shows a soft background and a faint pencil, clicking edits it */
   .title-button {
