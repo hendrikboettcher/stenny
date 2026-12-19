@@ -547,8 +547,8 @@ def default_config(path: Path, folder: Path | None = None) -> Path:
 
 def on_start(log=lambda message: print(message, file=sys.stderr)) -> None:
     """When Stenny's app starts: move an older install (unless a recording or final pass is running: then at the
-    next start), drop the per-course copies earlier versions wrote, and with no config at all, start one with the
-    default folder."""
+    next start), drop the per-course copies earlier versions wrote, with no config at all, start one with the
+    default folder, and queue the final pass of a recording whose process died (`recover_sessions`)."""
     from .config import config_path
     if needed():
         try:
@@ -580,3 +580,10 @@ def on_start(log=lambda message: print(message, file=sys.stderr)) -> None:
             log(f"Started a config at {config_path()}")
         except (OSError, ValueError) as e:
             log(f"Couldn't start a config: {e}")
+    # A recording the Mac's or PC's restart (or a crash) ended has no process left to notice: without this it said
+    # "recording" in the window until the next recording or a queue run on AC power.
+    try:
+        from .cli import recover_sessions
+        recover_sessions(load())
+    except Exception as e:  # never in the way of starting (no config yet, ConfigError …): it tries again next time
+        log(f"recover: {e}")
