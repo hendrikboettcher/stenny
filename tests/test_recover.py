@@ -170,3 +170,30 @@ def test_a_recording_that_is_just_starting_is_left_alone(cfg):
     pcm, session = crashed_session(cfg, samples=0)  # its state is "recording", its audio not in yet
     cli.recover_sessions(cfg)
     assert session.exists() and pcm.exists()
+
+
+def test_the_apps_start_recovers_a_recording_the_restart_ended(cfg, monkeypatch):
+    # the Mac restarted mid-lecture: no process is left to notice, and nothing was recording since
+    from stenny import migrate
+    monkeypatch.setattr(migrate, "load", lambda: cfg)
+    for step in ("needed", "drop_course_copies"):
+        monkeypatch.setattr(migrate, step, lambda *a, **kw: False)
+    monkeypatch.setattr("stenny.launcher.install", lambda **kw: None)
+    monkeypatch.setattr("stenny.old_engine.retire", lambda **kw: None)
+    monkeypatch.setattr("stenny.config.config_path", lambda: cfg.data_dir / "config.toml")
+    pcm, session = crashed_session(cfg)
+    migrate.on_start(log=lambda m: None)
+    assert json.loads(session.read_text(encoding="utf-8"))["state"] == "stopped" and len(jobs.pending()) == 1
+
+
+def test_a_scheduled_run_on_battery_still_recovers_but_waits_with_the_pass(cfg, monkeypatch):
+    monkeypatch.setattr(cli, "load_config", lambda: cfg)
+    monkeypatch.setattr(jobs, "on_ac_power", lambda: False)
+    monkeypatch.setattr(jobs, "recording_running", lambda: False)
+    started = []
+    monkeypatch.setattr(cli, "run_job", lambda job, *a, **kw: started.append(job))
+    cfg.require_ac_for_queue = True
+    pcm, session = crashed_session(cfg)
+    cli.cmd_queue(argparse.Namespace(action="run", scheduled=True))
+    assert json.loads(session.read_text(encoding="utf-8"))["state"] == "stopped"
+    assert len(jobs.pending()) == 1 and started == []

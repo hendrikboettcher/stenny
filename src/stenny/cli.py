@@ -379,6 +379,10 @@ def cmd_queue(args) -> None:
     if getattr(args, "scheduled", False):
         jobs.run_without_console()  # Windows' task starts pythonw.exe; does nothing anywhere else
     cfg = load_config()
+    if args.action == "run" and not (getattr(args, "scheduled", False) and jobs.recording_running()):
+        # before the jobs are listed and the power checks: a recording whose process died (the Mac or PC restarted)
+        # gets its final pass queued and shows as waiting, not "recording", also on battery and with no jobs yet
+        recover_sessions(cfg)
     items = jobs.pending()
     lecture = getattr(args, "lecture", None)
     if lecture:  # "Make Final Transcript Now" in Stenny's window: this one, now, also on battery
